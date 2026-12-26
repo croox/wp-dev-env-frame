@@ -144,20 +144,34 @@ abstract class Theme extends Project {
 		do_action( $this->prefix . '_theme_deactivated' );
 	}
 
+	/**
+	 * Missing dependencies: show an admin notice, but never switch the theme.
+	 *
+	 * A dependency can be missing for a single request only, e.g. wp-activate.php (doesn't load plugins),
+	 * a plugin update or a paused plugin. Switching to the default theme would persist that
+	 * and break widgets, menu locations and rewrite rules.
+	 */
 	public function deactivate() {
-		$default = wp_get_theme( WP_DEFAULT_THEME );
-		if ( $default->exists() ) {
-			add_action( 'admin_notices', array( $this, 'the_deactivate_notice' ) );
-			switch_theme( $default->get_stylesheet() );
-		} else {
-			$last_core = WP_Theme::get_core_default_theme();
-			if ( $last_core ) {
-				add_action( 'admin_notices', array( $this, 'the_deactivate_notice' ) );
-				switch_theme( $last_core->get_stylesheet() );
-			} else {
-				add_action( 'admin_notices', array( $this, 'the_deactivate_error_notice' ) );
-			}
-		}
+		add_action( 'admin_notices', array( $this, 'the_dependencies_notice' ) );
+	}
+
+	public function the_dependencies_notice() {
+		$notice = implode(
+			'',
+			array(
+				'<div class="notice notice-error">',
+				$this->deactivate_notice,
+				'<p>',
+				sprintf(
+					'The %s stays active, but might not work correctly.',
+					$this->project_kind
+				),
+				'</p>',
+				'</div>',
+			)
+		);
+		error_log( strip_tags( $notice ) );
+		echo $notice;
 	}
 
 }
